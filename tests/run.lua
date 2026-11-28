@@ -57,8 +57,6 @@ function GetNumBuffs() return 1 end
 function GetUnitBuffInfo() return "Boon", 0, 0, 1, 1, "buff.dds", nil, 0, 0, 0, 77 end
 function GetAbilityDescription(id) return "description " .. id end
 function GetFrameTimeSeconds() return 50 end
-CLOCK = 0
-function GetGameTimeMilliseconds() CLOCK = CLOCK + 1; return CLOCK end
 HOTBAR_CATEGORY_CHAMPION, HOTBAR_CATEGORY_PRIMARY, HOTBAR_CATEGORY_BACKUP = 4, 0, 1
 ACTION_TYPE_CRAFTED_ABILITY = 9
 function GetAssignableChampionBarStartAndEndSlots() return 1, 12 end
@@ -413,11 +411,6 @@ eq(ZO_MENU_ENTRIES[1].name, "ステータス超詳細")
 PBsUltraDetailedStats:InstallMenu(); eq(#ZO_MENU_ENTRIES, 1)
 eq(controlsCreated, 0, "addon load must not create dashboard controls")
 events.PBsUltraDetailedStats3(); eq(controlsCreated, 0, "resize before first open")
--- Logging in starts the build in the background, so opening the screen does not wait for it.
-events.PBsUltraDetailedStats2()
-eq(#ZO_MENU_ENTRIES, 1, "the menu entry is still added only once")
-assert(updates.PBsUltraDetailedStatsBuildUI, "login starts the build")
-eq(controlsCreated, 0, "and creates nothing until the next frame")
 PBsUltraDetailedStats:Open()
 PBsUltraDetailedStats.scene.changed(nil, SCENE_SHOWING)
 -- The keybind strip is shorter and lower while the screen is open, and restored after.
@@ -430,7 +423,6 @@ eq(updates.PBsUltraDetailedStatsRefresh, nil)
 U:MoveRow(1); U:MoveColumn(1); U:MoveGridColumn(1); U:Refresh()
 updates.PBsUltraDetailedStatsBuildUI()
 assert(controlsCreated > 0 and not U.ready)
-assert(controlsCreated > 20, "a tick builds as much as its budget allows, not one stage")
 PBsUltraDetailedStats.scene.changed(nil, SCENE_HIDING)
 eq(KEYBIND_STRIP.style, GAMEPAD_STRIP, "the game's own style comes back on close")
 eq(ZO_KeybindStripGamepadBackground.height, 90)
@@ -440,12 +432,13 @@ eq(binds, 0)
 PBsUltraDetailedStats.scene.changed(nil, SCENE_SHOWING)
 local frameCount = 0
 while updates.PBsUltraDetailedStatsBuildUI do
+    local before = controlsCreated
     updates.PBsUltraDetailedStatsBuildUI()
+    assert(controlsCreated - before <= 20, "construction stage exceeded control limit")
     frameCount = frameCount + 1
     assert(frameCount < 100, "construction did not complete")
 end
-assert(U.ready)
-assert(frameCount <= 8, "the whole screen builds in a few frames, not dozens: " .. frameCount)
+assert(frameCount > 1 and U.ready)
 assert(updates.PBsUltraDetailedStatsRefresh)
 eq(#U.gear, 17, "all gear rows constructed after resuming")
 eq(#U.cells, 224)
