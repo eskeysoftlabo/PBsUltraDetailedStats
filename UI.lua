@@ -24,6 +24,10 @@ local function disciplineColor(kind)
     if kind == CHAMPION_DISCIPLINE_TYPE_WORLD then return GREEN end
 end
 local BUILD_UPDATE = P.name .. "BuildUI"
+-- Construction runs every frame, not on a timer, and does as much as fits in BUILD_BUDGET
+-- milliseconds. One stage per 32ms tick spent nearly two seconds waiting rather than working;
+-- a frame budget keeps the work well under the add-on CPU limit without that wait.
+local BUILD_BUDGET = 8
 -- The whole of a list is on screen at once: a grid of small cells for the three text areas,
 -- and rows for equipment, which carries an icon and a trait line of its own.
 local GRID_COLUMNS, GRID_ROWS = 7, 32
@@ -272,24 +276,28 @@ function U:BeginCreate(onReady)
     if self.ready then onReady(); return end
     if self.buildError then error(self.buildError); return end
     self:BuildTasks()
-    self.onReady = onReady
-    -- One small construction stage per tick; no controls are created on load/show.
+    self.onReady = onReady or self.onReady
+    -- No controls are created on load or on show; the stages run from here.
     EVENT_MANAGER:UnregisterForUpdate(BUILD_UPDATE)
-    EVENT_MANAGER:RegisterForUpdate(BUILD_UPDATE, 32, function()
-        local ok, message = pcall(self.buildTasks[self.buildIndex])
-        if not ok then
-            self:PauseCreate()
-            self.buildError = "PBsUltraDetailedStats UI initialization failed: " .. tostring(message)
-            error(self.buildError)
-        end
-        self.buildIndex = self.buildIndex + 1
-        if self.buildIndex > #self.buildTasks then
-            self.ready = true
-            self.buildTasks = nil
-            local callback = self.onReady
-            self:PauseCreate()
-            if callback then callback() end
-        end
+    EVENT_MANAGER:RegisterForUpdate(BUILD_UPDATE, 0, function()
+        local started = GetGameTimeMilliseconds()
+        repeat
+            local ok, message = pcall(self.buildTasks[self.buildIndex])
+            if not ok then
+                self:PauseCreate()
+                self.buildError = "PBsUltraDetailedStats UI initialization failed: " .. tostring(message)
+                error(self.buildError)
+            end
+            self.buildIndex = self.buildIndex + 1
+            if self.buildIndex > #self.buildTasks then
+                self.ready = true
+                self.buildTasks = nil
+                local callback = self.onReady
+                self:PauseCreate()
+                if callback then callback() end
+                return
+            end
+        until GetGameTimeMilliseconds() - started >= BUILD_BUDGET
     end)
 end
 

@@ -87,7 +87,12 @@ function P:Initialize()
         end
     end)
     self:InstallMenu()
-    EVENT_MANAGER:RegisterForEvent(self.name, EVENT_PLAYER_ACTIVATED, function() self:InstallMenu() end)
+    EVENT_MANAGER:RegisterForEvent(self.name, EVENT_PLAYER_ACTIVATED, function()
+        self:InstallMenu()
+        -- Build in the background once the character is in the world, so opening the screen
+        -- shows it at once. Nothing waits on this: it is the same staged build, with no callback.
+        U:BeginCreate(nil)
+    end)
     EVENT_MANAGER:RegisterForEvent(self.name, EVENT_SCREEN_RESIZED, function() U:Resize() end)
     -- Development convenience on PC. Console entry point is the gamepad main menu.
     SLASH_COMMANDS["/pbuds"] = function() self:Open() end

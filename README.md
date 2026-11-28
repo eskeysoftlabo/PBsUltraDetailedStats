@@ -4,7 +4,7 @@ Puts your character's equipment, detailed statistics, Champion Points and skills
 in the gamepad UI of **The Elder Scrolls Online** on console (PS5 / Xbox Series X|S).
 
 - **Author:** PinkBanther
-- **Version:** 0.3.2 (API 101050)
+- **Version:** 0.3.3 (API 101050)
 - **Libraries:** none
 
 Open it from **ステータス超詳細** in the gamepad main menu, between **Character** and **Skills**.
@@ -108,6 +108,18 @@ goes through Bethesda's developer Uploader — build a candidate with `python3 t
 then follow the console development environment and the Uploader's instructions. Nothing here
 has been uploaded or published. See the
 [official console Uploader notes](https://help.elderscrollsonline.com/app/answers/detail/a_id/69621/).
+
+## 0.3.3: no waiting to open
+
+The screen used to build one stage per 32-millisecond tick, and with 57 stages that is nearly two
+seconds on the first open — almost all of it spent waiting rather than working. Construction now
+runs every frame and does as much as fits in an 8ms budget, measured with
+`GetGameTimeMilliseconds`, which finishes in a handful of frames and still leaves the add-on CPU
+limit (1000ms in a frame) far away. It also starts in the background at `EVENT_PLAYER_ACTIVATED`,
+so by the time the menu is opened the screen is usually already built.
+
+The 1.5-second refresh while the screen is open is unchanged: that is how often the numbers are
+re-read, not a delay before anything is drawn.
 
 ## 0.3.2: armour weight on the equipment rows
 
@@ -338,8 +350,8 @@ On-device checklist, still to be completed:
 - the 14-point grid cells are legible on a TV at a normal viewing distance, and skill names of
   ordinary length are not truncated in a 190-point cell
 - the bar skill names fit their 138-point slot, or are cut short enough to still identify
-- the first open still completes in about two seconds: the screen now builds roughly 700
-  controls, 18 at a time
+- the first open is immediate, and no frame of the build is long enough to be felt: the screen
+  builds roughly 700 controls within an 8ms-per-frame budget
 - back returns to the menu, and nothing keeps polling or capturing input after it closes
 
 ---
